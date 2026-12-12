@@ -32,10 +32,10 @@ def team_media_mod_list(year: Optional[Year] = None, page_num: int = 0) -> str:
         year = datetime.now().year
 
     codes_for_year = TeamAdminAccess.query(TeamAdminAccess.year == year)
-    highest_code = codes_for_year.order(-TeamAdminAccess.team_number).get(
-        projection=[TeamAdminAccess.team_number]
+    highest_codes = codes_for_year.order(-TeamAdminAccess.team_number).fetch(
+        limit=1, projection=[TeamAdminAccess.team_number]
     )
-    highest_team_number = highest_code.team_number if highest_code else 0
+    highest_team_number = highest_codes[0].team_number if highest_codes else 0
     last_page = max(0, highest_team_number // PAGE_SIZE)
     if page_num > last_page:
         abort(404)
@@ -48,16 +48,11 @@ def team_media_mod_list(year: Optional[Year] = None, page_num: int = 0) -> str:
             TeamAdminAccess.team_number <= end,
         )
         .order(TeamAdminAccess.team_number)
-        .fetch()
+        .fetch(limit=PAGE_SIZE)
     )
 
-    page_numbers: Iterable[int] = range(1, last_page + 1)
-    if last_page > 20:
-        # A very high imported team number can leave thousands of empty buckets.
-        nearby = range(max(1, page_num - 10), min(last_page, page_num + 10) + 1)
-        page_numbers = sorted({last_page, *nearby})
     page_tabs = [(0, "1-999")]
-    for page in page_numbers:
+    for page in range(1, last_page + 1):
         suffix = "+" if page == last_page else "'s"
         page_tabs.append((page, f"{page * PAGE_SIZE}{suffix}"))
 

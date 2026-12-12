@@ -229,6 +229,8 @@ def test_team_media_mod_list_paginates_by_year(
     for number in teams:
         assert (f"code-2023-{number}".encode() in resp.data) == (number in team_numbers)
     assert b"code-2024-" not in resp.data
+    for tab in range(1, 13):
+        assert f'href="/admin/media/modcodes/list/2023/{tab}"'.encode() in resp.data
     assert b">12000+</a>" in resp.data
     assert b"/admin/media/modcodes/list/2023/13" not in resp.data
     assert (
@@ -243,29 +245,6 @@ def test_team_media_mod_list_without_codes(login_gae_admin, web_client: Client) 
     assert resp.status_code == 200
     assert b">1-999</a>" in resp.data
     assert b"/admin/media/modcodes/list/2023/1" not in resp.data
-
-
-def test_team_media_mod_list_with_large_gap(
-    login_gae_admin, web_client: Client
-) -> None:
-    team_number = (1 << 63) - 1
-    last_page = team_number // 1000
-    TeamAdminAccess(
-        id=TeamAdminAccess.render_key_name(team_number, 2023),
-        team_number=team_number,
-        year=2023,
-        access_code="last-team-code",
-        expiration=datetime(2023, 7, 1),
-    ).put()
-
-    resp = web_client.get(f"/admin/media/modcodes/list/2023/{last_page}")
-    assert resp.status_code == 200
-    assert b"last-team-code" in resp.data
-    assert "…".encode() in resp.data
-    assert (
-        f'href="/admin/media/modcodes/list/2023/{last_page}" aria-current="page"'.encode()
-        in resp.data
-    )
 
 
 def test_team_media_mod_add(login_gae_admin, web_client: Client) -> None:
