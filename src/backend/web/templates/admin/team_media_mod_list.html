@@ -33,8 +33,11 @@ $("#go_button").click(function() {
 </script>
 
 <ul class="pagination pagination-small">
-    {% for page_label in page_labels %}
-    <li{% if loop.index0 == page_num %} class="active"{% endif %}><a href="/admin/media/modcodes/list/{{year}}{% if not loop.first %}/{{loop.index0}}{% endif %}">{{page_label}}</a></li>
+    {% for page, label in page_tabs %}
+    {% if not loop.first and page > loop.previtem[0] + 1 %}
+    <li class="disabled" aria-hidden="true"><span>…</span></li>
+    {% endif %}
+    <li{% if page == page_num %} class="active"{% endif %}><a href="/admin/media/modcodes/list/{{ year }}{% if page %}/{{ page }}{% endif %}"{% if page == page_num %} aria-current="page"{% endif %}>{{ label }}</a></li>
     {% endfor %}
 </ul>
 

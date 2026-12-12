@@ -209,6 +209,12 @@ indexes:
       - name: year
       - name: team_number
 
+  - kind: TeamAdminAccess
+    properties:
+      - name: year
+      - name: team_number
+        direction: desc
+
   - kind: AuditLogEntry
     properties:
       - name: target_key

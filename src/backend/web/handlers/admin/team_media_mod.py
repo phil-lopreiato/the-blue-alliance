@@ -25,45 +25,47 @@ CODE_ALPHABET = string.ascii_letters + string.digits
 MAX_TEAM_NUMBER = (1 << 63) - 1
 
 
-def team_media_mod_list(year: Optional[Year] = None, page_num: int = 0):
-    MAX_PAGE = 10
+def team_media_mod_list(year: Optional[Year] = None, page_num: int = 0) -> str:
     PAGE_SIZE = 1000
 
     if year is None:
         year = datetime.now().year
 
-    if page_num < MAX_PAGE:
-        start = PAGE_SIZE * page_num
-        end = start + PAGE_SIZE
-        auth_codes = (
-            TeamAdminAccess.query(
-                TeamAdminAccess.year == year,
-                TeamAdminAccess.team_number >= start,
-                TeamAdminAccess.team_number < end,
-            )
-            .order(TeamAdminAccess.team_number)
-            .fetch()
-        )
-    else:
-        start = PAGE_SIZE * MAX_PAGE
-        auth_codes = (
-            TeamAdminAccess.query(TeamAdminAccess.team_number >= start)
-            .order(TeamAdminAccess.team_number)
-            .fetch()
-        )
+    codes_for_year = TeamAdminAccess.query(TeamAdminAccess.year == year)
+    highest_code = codes_for_year.order(-TeamAdminAccess.team_number).get(
+        projection=[TeamAdminAccess.team_number]
+    )
+    highest_team_number = highest_code.team_number if highest_code else 0
+    last_page = max(0, highest_team_number // PAGE_SIZE)
+    if page_num > last_page:
+        abort(404)
 
-    page_labels = []
-    for page in range(MAX_PAGE):
-        if page == 0:
-            page_labels.append("1-999")
-        else:
-            page_labels.append("{}'s".format(1000 * page))
-    page_labels.append("{}+".format(1000 * MAX_PAGE))
+    start = PAGE_SIZE * page_num
+    end = min(start + PAGE_SIZE - 1, MAX_TEAM_NUMBER)
+    auth_codes = (
+        codes_for_year.filter(
+            TeamAdminAccess.team_number >= start,
+            TeamAdminAccess.team_number <= end,
+        )
+        .order(TeamAdminAccess.team_number)
+        .fetch()
+    )
+
+    page_numbers: Iterable[int] = range(1, last_page + 1)
+    if last_page > 20:
+        # A very high imported team number can leave thousands of empty buckets.
+        nearby = range(max(1, page_num - 10), min(last_page, page_num + 10) + 1)
+        page_numbers = sorted({last_page, *nearby})
+    page_tabs = [(0, "1-999")]
+    for page in page_numbers:
+        suffix = "+" if page == last_page else "'s"
+        page_tabs.append((page, f"{page * PAGE_SIZE}{suffix}"))
 
     template_values = {
         "year": year,
         "auth_codes": auth_codes,
-        "page_labels": page_labels,
+        "page_tabs": page_tabs,
+        "page_num": page_num,
     }
 
     return render_template("admin/team_media_mod_list.html", template_values)
